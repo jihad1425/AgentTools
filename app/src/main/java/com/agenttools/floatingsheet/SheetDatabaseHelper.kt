@@ -5,26 +5,26 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-data class SheetRow(
+data class SheetEntry(
     val id: Long,
-    val fields: List<String>
+    val username: String,
+    val password: String,
+    val twoFa: String,
+    val cookies: String
 )
 
 class SheetDatabaseHelper(context: Context) :
-    SQLiteOpenHelper(context, "agent_tools.db", null, 1) {
+    SQLiteOpenHelper(context, "agent_tools.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """
             CREATE TABLE entries (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                f1 TEXT,
-                f2 TEXT,
-                f3 TEXT,
-                f4 TEXT,
-                f5 TEXT,
-                f6 TEXT,
-                f7 TEXT
+                username TEXT DEFAULT '',
+                password TEXT DEFAULT '',
+                two_fa TEXT DEFAULT '',
+                cookies TEXT DEFAULT ''
             )
             """.trimIndent()
         )
@@ -35,26 +35,49 @@ class SheetDatabaseHelper(context: Context) :
         onCreate(db)
     }
 
-    fun insertRow(fields: List<String>): Long {
+    fun insertEntry(username: String, password: String, twoFa: String, cookies: String): Long {
         val values = ContentValues().apply {
-            for (i in 0 until 7) {
-                put("f${i + 1}", fields.getOrElse(i) { "" })
-            }
+            put("username", username)
+            put("password", password)
+            put("two_fa", twoFa)
+            put("cookies", cookies)
         }
         return writableDatabase.insert("entries", null, values)
     }
 
-    fun getAllRows(): List<SheetRow> {
-        val list = mutableListOf<SheetRow>()
+    fun updateEntry(
+        id: Long,
+        username: String,
+        password: String,
+        twoFa: String,
+        cookies: String
+    ): Int {
+        val values = ContentValues().apply {
+            put("username", username)
+            put("password", password)
+            put("two_fa", twoFa)
+            put("cookies", cookies)
+        }
+        return writableDatabase.update("entries", values, "id = ?", arrayOf(id.toString()))
+    }
+
+    fun getAllEntries(): List<SheetEntry> {
+        val list = mutableListOf<SheetEntry>()
         val cursor = readableDatabase.rawQuery(
-            "SELECT id, f1, f2, f3, f4, f5, f6, f7 FROM entries ORDER BY id ASC",
+            "SELECT id, username, password, two_fa, cookies FROM entries ORDER BY id ASC",
             null
         )
         cursor.use { c ->
             while (c.moveToNext()) {
-                val id = c.getLong(0)
-                val fields = (1..7).map { idx -> c.getString(idx) ?: "" }
-                list.add(SheetRow(id, fields))
+                list.add(
+                    SheetEntry(
+                        id = c.getLong(0),
+                        username = c.getString(1) ?: "",
+                        password = c.getString(2) ?: "",
+                        twoFa = c.getString(3) ?: "",
+                        cookies = c.getString(4) ?: ""
+                    )
+                )
             }
         }
         return list
@@ -66,11 +89,16 @@ class SheetDatabaseHelper(context: Context) :
 
     fun buildCsvContent(): String {
         val sb = StringBuilder()
-        sb.append("Row,F1,F2,F3,F4,F5,F6,F7\n")
-        val rows = getAllRows()
+        sb.append("Serial,Username,Password,2FA,Cookies\n")
+        val rows = getAllEntries()
         rows.forEachIndexed { index, row ->
-            val escaped = row.fields.joinToString(",") { escapeCsv(it) }
-            sb.append("${index + 1},$escaped\n")
+            sb.append(
+                "${index + 1}," +
+                    "${escapeCsv(row.username)}," +
+                    "${escapeCsv(row.password)}," +
+                    "${escapeCsv(row.twoFa)}," +
+                    "${escapeCsv(row.cookies)}\n"
+            )
         }
         return sb.toString()
     }

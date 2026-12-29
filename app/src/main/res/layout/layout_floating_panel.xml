@@ -1,76 +1,162 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="320dp"
-    android:layout_height="wrap_content"
-    android:background="#1E1E1E"
+    android:layout_width="350dp"
+    android:layout_height="460dp"
+    android:background="#141821"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="10dp">
 
-    <TextView
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Agent Tools"
-        android:textColor="#FFFFFF"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="6dp">
 
-    <EditText
-        android:id="@+id/etField1"
+        <TextView
+            android:id="@+id/tvSheetTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Agent Tools Mini Sheet (0 rows)"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnClose"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:text="Hide"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Header Row -->
+    <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:hint="Field 1"
-        android:textColor="#FFFFFF"
-        android:textColorHint="#AAAAAA" />
+        android:fillViewport="true">
 
-    <EditText
-        android:id="@+id/etField2"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:hint="Field 2"
-        android:textColor="#FFFFFF"
-        android:textColorHint="#AAAAAA" />
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
-    <EditText
-        android:id="@+id/etField3"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:hint="Field 3"
-        android:textColor="#FFFFFF"
-        android:textColorHint="#AAAAAA" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="#253047"
+                android:orientation="horizontal">
 
-    <EditText
-        android:id="@+id/etField4"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:hint="Field 4"
-        android:textColor="#FFFFFF"
-        android:textColorHint="#AAAAAA" />
+                <TextView
+                    android:layout_width="44dp"
+                    android:layout_height="32dp"
+                    android:gravity="center"
+                    android:text="#"
+                    android:textColor="#93C5FD"
+                    android:textStyle="bold" />
 
-    <EditText
-        android:id="@+id/etField5"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:hint="Field 5"
-        android:textColor="#FFFFFF"
-        android:textColorHint="#AAAAAA" />
+                <EditText
+                    android:id="@+id/etField1"
+                    android:layout_width="90dp"
+                    android:layout_height="38dp"
+                    android:background="#1E2636"
+                    android:hint="Col 1"
+                    android:paddingHorizontal="6dp"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#8A99B5"
+                    android:textSize="12sp" />
 
-    <EditText
-        android:id="@+id/etField6"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:hint="Field 6"
-        android:textColor="#FFFFFF"
-        android:textColorHint="#AAAAAA" />
+                <EditText
+                    android:id="@+id/etField2"
+                    android:layout_width="90dp"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="2dp"
+                    android:background="#1E2636"
+                    android:hint="Col 2"
+                    android:paddingHorizontal="6dp"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#8A99B5"
+                    android:textSize="12sp" />
 
-    <EditText
-        android:id="@+id/etField7"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:hint="Field 7"
-        android:textColor="#FFFFFF"
-        android:textColorHint="#AAAAAA" />
+                <EditText
+                    android:id="@+id/etField3"
+                    android:layout_width="90dp"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="2dp"
+                    android:background="#1E2636"
+                    android:hint="Col 3"
+                    android:paddingHorizontal="6dp"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#8A99B5"
+                    android:textSize="12sp" />
 
+                <EditText
+                    android:id="@+id/etField4"
+                    android:layout_width="90dp"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="2dp"
+                    android:background="#1E2636"
+                    android:hint="Col 4"
+                    android:paddingHorizontal="6dp"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#8A99B5"
+                    android:textSize="12sp" />
+
+                <EditText
+                    android:id="@+id/etField5"
+                    android:layout_width="90dp"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="2dp"
+                    android:background="#1E2636"
+                    android:hint="Col 5"
+                    android:paddingHorizontal="6dp"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#8A99B5"
+                    android:textSize="12sp" />
+
+                <EditText
+                    android:id="@+id/etField6"
+                    android:layout_width="90dp"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="2dp"
+                    android:background="#1E2636"
+                    android:hint="Col 6"
+                    android:paddingHorizontal="6dp"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#8A99B5"
+                    android:textSize="12sp" />
+
+                <EditText
+                    android:id="@+id/etField7"
+                    android:layout_width="90dp"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="2dp"
+                    android:background="#1E2636"
+                    android:hint="Col 7"
+                    android:paddingHorizontal="6dp"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#8A99B5"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Saved Rows Grid -->
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="290dp"
+                android:layout_marginTop="6dp"
+                android:background="#0D1117">
+
+                <LinearLayout
+                    android:id="@+id/containerRows"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </ScrollView>
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <!-- Action Buttons -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -80,23 +166,27 @@
         <Button
             android:id="@+id/btnSave"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="42dp"
             android:layout_weight="1"
-            android:text="Save" />
+            android:text="Save Row"
+            android:textSize="12sp" />
 
         <Button
             android:id="@+id/btnExport"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_height="42dp"
+            android:layout_marginStart="6dp"
             android:layout_weight="1"
-            android:text="Export CSV" />
-    </LinearLayout>
+            android:text="Export CSV"
+            android:textSize="12sp" />
 
-    <Button
-        android:id="@+id/btnClose"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:text="Minimize" />
+        <Button
+            android:id="@+id/btnClear"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_marginStart="6dp"
+            android:layout_weight="0.8"
+            android:text="Clear"
+            android:textSize="12sp" />
+    </LinearLayout>
 </LinearLayout>

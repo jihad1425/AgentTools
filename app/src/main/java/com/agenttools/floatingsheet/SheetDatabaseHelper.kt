@@ -4,7 +4,11 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import java.io.File
+
+data class SheetRow(
+    val id: Long,
+    val fields: List<String>
+)
 
 class SheetDatabaseHelper(context: Context) :
     SQLiteOpenHelper(context, "agent_tools.db", null, 1) {
@@ -40,26 +44,35 @@ class SheetDatabaseHelper(context: Context) :
         return writableDatabase.insert("entries", null, values)
     }
 
-    fun exportCsv(outputFile: File): Int {
-        val db = readableDatabase
-        val cursor = db.rawQuery(
+    fun getAllRows(): List<SheetRow> {
+        val list = mutableListOf<SheetRow>()
+        val cursor = readableDatabase.rawQuery(
             "SELECT id, f1, f2, f3, f4, f5, f6, f7 FROM entries ORDER BY id ASC",
             null
         )
-        var count = 0
-        outputFile.bufferedWriter().use { writer ->
-            writer.write("id,field1,field2,field3,field4,field5,field6,field7\n")
-            cursor.use { c ->
-                while (c.moveToNext()) {
-                    val row = (0 until c.columnCount).joinToString(",") { idx ->
-                        escapeCsv(c.getString(idx) ?: "")
-                    }
-                    writer.write("$row\n")
-                    count++
-                }
+        cursor.use { c ->
+            while (c.moveToNext()) {
+                val id = c.getLong(0)
+                val fields = (1..7).map { idx -> c.getString(idx) ?: "" }
+                list.add(SheetRow(id, fields))
             }
         }
-        return count
+        return list
+    }
+
+    fun clearAll() {
+        writableDatabase.delete("entries", null, null)
+    }
+
+    fun buildCsvContent(): String {
+        val sb = StringBuilder()
+        sb.append("Row,F1,F2,F3,F4,F5,F6,F7\n")
+        val rows = getAllRows()
+        rows.forEachIndexed { index, row ->
+            val escaped = row.fields.joinToString(",") { escapeCsv(it) }
+            sb.append("${index + 1},$escaped\n")
+        }
+        return sb.toString()
     }
 
     private fun escapeCsv(value: String): String {

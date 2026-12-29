@@ -4,14 +4,21 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.MediaStore
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -34,6 +41,14 @@ class FloatingBubbleService : Service() {
     private lateinit var dbHelper: SheetDatabaseHelper
     private var bubbleView: View? = null
     private var panelView: View? = null
+
+    private var editingId: Long? = null
+    private var clearArmed = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val resetClearRunnable = Runnable {
+        clearArmed = false
+        panelView?.findViewById<Button>(R.id.btnClear)?.text = "Clear"
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -64,7 +79,7 @@ class FloatingBubbleService : Service() {
             Notification.Builder(this)
         }
             .setContentTitle("Agent Tools")
-            .setContentText("Mini sheet bubble ready")
+            .setContentText("Username | Password | 2FA | Cookies sheet ready")
             .setSmallIcon(android.R.drawable.ic_menu_add)
             .build()
 
@@ -151,99 +166,231 @@ class FloatingBubbleService : Service() {
         }
 
         val titleView = view.findViewById<TextView>(R.id.tvSheetTitle)
+        val nextSerialView = view.findViewById<TextView>(R.id.tvNextSerial)
         val containerRows = view.findViewById<LinearLayout>(R.id.containerRows)
 
-        val fields = listOf(
-            view.findViewById<EditText>(R.id.etField1),
-            view.findViewById<EditText>(R.id.etField2),
-            view.findViewById<EditText>(R.id.etField3),
-            view.findViewById<EditText>(R.id.etField4),
-            view.findViewById<EditText>(R.id.etField5),
-            view.findViewById<EditText>(R.id.etField6),
-            view.findViewById<EditText>(R.id.etField7)
-        )
+        val etUsername = view.findViewById<EditText>(R.id.etUsername)
+        val etPassword = view.findViewById<EditText>(R.id.etPassword)
+        val et2FA = view.findViewById<EditText>(R.id.et2FA)
+        val etCookies = view.findViewById<EditText>(R.id.etCookies)
+
+        val btnSaveOrUpdate = view.findViewById<Button>(R.id.btnSaveOrUpdate)
+        val btnCancelEdit = view.findViewById<Button>(R.id.btnCancelEdit)
+        val btnExport = view.findViewById<Button>(R.id.btnExport)
+        val btnClear = view.findViewById<Button>(R.id.btnClear)
+        val btnClose = view.findViewById<Button>(R.id.btnClose)
+
+        val prefs = getSharedPreferences("agent_tools_draft", Context.MODE_PRIVATE)
+        var suppressingDraftSave = true
+        etUsername.setText(prefs.getString("draft_u", "") ?: "")
+        etPassword.setText(prefs.getString("draft_p", "") ?: "")
+        et2FA.setText(prefs.getString("draft_2fa", "") ?: "")
+        etCookies.setText(prefs.getString("draft_c", "") ?: "")
+        suppressingDraftSave = false
+
+        fun saveDraft() {
+            if (suppressingDraftSave || editingId != null) return
+            prefs.edit()
+                .putString("draft_u", etUsername.text.toString())
+                .putString("draft_p", etPassword.text.toString())
+                .putString("draft_2fa", et2FA.text.toString())
+                .putString("draft_c", etCookies.text.toString())
+                .apply()
+        }
+
+        fun clearDraft() {
+            prefs.edit().clear().apply()
+        }
+
+        val watcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                saveDraft()
+            }
+        }
+        listOf(etUsername, etPassword, et2FA, etCookies).forEach { it.addTextChangedListener(watcher) }
 
         fun refreshGrid() {
-            val rows = dbHelper.getAllRows()
-            titleView.text = "Agent Tools Mini Sheet (${rows.size} rows)"
+            val rows = dbHelper.getAllEntries()
+            titleView.text = "Agent Tools Sheet (${rows.size})"
+            nextSerialView.text = if (editingId != null) "ED" else "${rows.size + 1}"
             containerRows.removeAllViews()
 
-            rows.forEachIndexed { index, row ->
+            rows.forEachIndexed { index, entry ->
                 val rowLayout = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     setBackgroundColor(
-                        if (index % 2 == 0) Color.parseColor("#161B22")
-                        else Color.parseColor("#1C2330")
+                        if (editingId == entry.id) Color.parseColor("#2A3B1E")
+                        else if (index % 2 == 0) Color.parseColor("#131923")
+                        else Color.parseColor("#18202C")
                     )
                 }
 
-                val numView = TextView(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(44), dp(34))
+                val serialTv = TextView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(42), dp(36))
                     gravity = Gravity.CENTER
                     text = "${index + 1}"
                     setTextColor(Color.parseColor("#93C5FD"))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 }
-                rowLayout.addView(numView)
+                rowLayout.addView(serialTv)
 
-                row.fields.forEach { cell ->
-                    val cellView = TextView(this).apply {
-                        layoutParams = LinearLayout.LayoutParams(dp(90), dp(34)).apply {
+                val cells = listOf(
+                    "Username" to entry.username to 115,
+                    "Password" to entry.password to 115,
+                    "2FA" to entry.twoFa to 110,
+                    "Cookies" to entry.cookies to 160
+                )
+
+                cells.forEach { (pair, widthDp) ->
+                    val (label, value) = pair
+                    val cellTv = TextView(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(dp(widthDp), dp(36)).apply {
                             marginStart = dp(2)
                         }
                         gravity = Gravity.CENTER_VERTICAL
                         setPadding(dp(6), 0, dp(6), 0)
-                        text = cell
+                        text = value
                         setTextColor(Color.WHITE)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                         maxLines = 1
+                        setOnClickListener {
+                            copyToClipboard(label, value)
+                        }
                     }
-                    rowLayout.addView(cellView)
+                    rowLayout.addView(cellTv)
                 }
+
+                val editBtn = Button(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(64), dp(36)).apply {
+                        marginStart = dp(2)
+                    }
+                    text = "Edit"
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                    setOnClickListener {
+                        editingId = entry.id
+                        suppressingDraftSave = true
+                        etUsername.setText(entry.username)
+                        etPassword.setText(entry.password)
+                        et2FA.setText(entry.twoFa)
+                        etCookies.setText(entry.cookies)
+                        suppressingDraftSave = false
+                        btnSaveOrUpdate.text = "Update"
+                        btnCancelEdit.visibility = View.VISIBLE
+                        refreshGrid()
+                    }
+                }
+                rowLayout.addView(editBtn)
 
                 containerRows.addView(rowLayout)
             }
         }
 
+        fun exitEditMode() {
+            editingId = null
+            btnSaveOrUpdate.text = "Save"
+            btnCancelEdit.visibility = View.GONE
+            suppressingDraftSave = true
+            etUsername.text.clear()
+            etPassword.text.clear()
+            et2FA.text.clear()
+            etCookies.text.clear()
+            suppressingDraftSave = false
+            refreshGrid()
+        }
+
+        fun instantExport(showToast: Boolean) {
+            val savedPath = saveCsvToDownloads("AgentTools_sheet.csv", dbHelper.buildCsvContent())
+            if (showToast) {
+                if (savedPath != null) {
+                    Toast.makeText(this, "Exported: $savedPath", Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(this, "Export ব্যর্থ হয়েছে", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
         refreshGrid()
 
-        view.findViewById<Button>(R.id.btnSave).setOnClickListener {
-            val values = fields.map { it.text.toString().trim() }
-            if (values.all { it.isEmpty() }) {
-                Toast.makeText(this, "অন্তত একটা ঘরে ডেটা দাও", Toast.LENGTH_SHORT).show()
+        btnSaveOrUpdate.setOnClickListener {
+            val u = etUsername.text.toString().trim()
+            val p = etPassword.text.toString().trim()
+            val t = et2FA.text.toString().trim()
+            val c = etCookies.text.toString().trim()
+
+            if (u.isEmpty() && p.isEmpty() && t.isEmpty() && c.isEmpty()) {
+                Toast.makeText(this, "অন্তত একটা ঘর পূরণ করো", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            dbHelper.insertRow(values)
-            fields.forEach { it.text.clear() }
-            fields.first().requestFocus()
-            refreshGrid()
-            val total = dbHelper.getAllRows().size
-            Toast.makeText(this, "Row #$total সেভ হয়েছে", Toast.LENGTH_SHORT).show()
-        }
 
-        view.findViewById<Button>(R.id.btnExport).setOnClickListener {
-            val csvContent = dbHelper.buildCsvContent()
-            val fileName = "AgentTools_sheet.csv"
-            val savedPath = saveCsvToDownloads(fileName, csvContent)
-            if (savedPath != null) {
-                Toast.makeText(this, "Exported: $savedPath", Toast.LENGTH_LONG).show()
+            val currentEditId = editingId
+            if (currentEditId != null) {
+                dbHelper.updateEntry(currentEditId, u, p, t, c)
+                exitEditMode()
+                instantExport(showToast = false)
+                Toast.makeText(this, "Updated & CSV synced", Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(this, "Export ব্যর্থ হয়েছে", Toast.LENGTH_SHORT).show()
+                dbHelper.insertEntry(u, p, t, c)
+                clearDraft()
+                suppressingDraftSave = true
+                etUsername.text.clear()
+                etPassword.text.clear()
+                et2FA.text.clear()
+                etCookies.text.clear()
+                suppressingDraftSave = false
+                etUsername.requestFocus()
+                refreshGrid()
+                instantExport(showToast = false)
+                val count = dbHelper.getAllEntries().size
+                Toast.makeText(this, "Saved #$count & CSV synced", Toast.LENGTH_SHORT).show()
             }
         }
 
-        view.findViewById<Button>(R.id.btnClear).setOnClickListener {
-            dbHelper.clearAll()
-            refreshGrid()
-            Toast.makeText(this, "সব রো মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show()
+        btnCancelEdit.setOnClickListener {
+            exitEditMode()
         }
 
-        view.findViewById<Button>(R.id.btnClose).setOnClickListener {
+        btnExport.setOnClickListener {
+            instantExport(showToast = true)
+        }
+
+        btnClear.setOnClickListener {
+            if (!clearArmed) {
+                clearArmed = true
+                btnClear.text = "Confirm?"
+                Toast.makeText(this, "সব মুছতে ৪ সেকেন্ডের মধ্যে আবার Clear চাপো", Toast.LENGTH_SHORT).show()
+                mainHandler.removeCallbacks(resetClearRunnable)
+                mainHandler.postDelayed(resetClearRunnable, 4000)
+            } else {
+                mainHandler.removeCallbacks(resetClearRunnable)
+                clearArmed = false
+                btnClear.text = "Clear"
+                dbHelper.clearAll()
+                clearDraft()
+                exitEditMode()
+                instantExport(showToast = false)
+                Toast.makeText(this, "সব ডেটা ক্লিয়ার করা হয়েছে", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        btnClose.setOnClickListener {
+            saveDraft()
             removePanel()
         }
 
         panelView = view
         windowManager.addView(view, params)
+    }
+
+    private fun copyToClipboard(label: String, value: String) {
+        if (value.isEmpty()) {
+            Toast.makeText(this, "$label খালি", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
+        Toast.makeText(this, "$label কপি হয়েছে", Toast.LENGTH_SHORT).show()
     }
 
     private fun saveCsvToDownloads(fileName: String, content: String): String? {
@@ -278,6 +425,9 @@ class FloatingBubbleService : Service() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun removePanel() {
+        mainHandler.removeCallbacks(resetClearRunnable)
+        clearArmed = false
+        editingId = null
         panelView?.let {
             windowManager.removeView(it)
             panelView = null

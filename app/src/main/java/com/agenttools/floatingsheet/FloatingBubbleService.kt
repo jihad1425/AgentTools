@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.IBinder
 import android.provider.MediaStore
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -25,6 +26,7 @@ import android.widget.TextView
 import android.widget.Toast
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.abs
 
 class FloatingBubbleService : Service() {
 
@@ -107,7 +109,7 @@ class FloatingBubbleService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - touchX).toInt()
                     val dy = (event.rawY - touchY).toInt()
-                    if (kotlin.math.abs(dx) > 10 || kotlin.math.abs(dy) > 10) {
+                    if (abs(dx) > 10 || abs(dy) > 10) {
                         moved = true
                         params.x = initialX + dx
                         params.y = initialY + dy
@@ -169,7 +171,10 @@ class FloatingBubbleService : Service() {
             rows.forEachIndexed { index, row ->
                 val rowLayout = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
-                    setBackgroundColor(if (index % 2 == 0) Color.parseColor("#161B22") else Color.parseColor("#1C2330"))
+                    setBackgroundColor(
+                        if (index % 2 == 0) Color.parseColor("#161B22")
+                        else Color.parseColor("#1C2330")
+                    )
                 }
 
                 val numView = TextView(this).apply {
@@ -177,7 +182,7 @@ class FloatingBubbleService : Service() {
                     gravity = Gravity.CENTER
                     text = "${index + 1}"
                     setTextColor(Color.parseColor("#93C5FD"))
-                    textSize = 12sp
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 }
                 rowLayout.addView(numView)
 
@@ -190,7 +195,7 @@ class FloatingBubbleService : Service() {
                         setPadding(dp(6), 0, dp(6), 0)
                         text = cell
                         setTextColor(Color.WHITE)
-                        textSize = 12sp
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                         maxLines = 1
                     }
                     rowLayout.addView(cellView)

@@ -10,11 +10,12 @@ data class SheetEntry(
     val username: String,
     val password: String,
     val twoFa: String,
-    val cookies: String
+    val cookies: String,
+    val hotmail: String
 )
 
 class SheetDatabaseHelper(context: Context) :
-    SQLiteOpenHelper(context, "agent_tools.db", null, 2) {
+    SQLiteOpenHelper(context, "agent_tools.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -24,7 +25,8 @@ class SheetDatabaseHelper(context: Context) :
                 username TEXT DEFAULT '',
                 password TEXT DEFAULT '',
                 two_fa TEXT DEFAULT '',
-                cookies TEXT DEFAULT ''
+                cookies TEXT DEFAULT '',
+                hotmail TEXT DEFAULT ''
             )
             """.trimIndent()
         )
@@ -35,12 +37,19 @@ class SheetDatabaseHelper(context: Context) :
         onCreate(db)
     }
 
-    fun insertEntry(username: String, password: String, twoFa: String, cookies: String): Long {
+    fun insertEntry(
+        username: String,
+        password: String,
+        twoFa: String,
+        cookies: String,
+        hotmail: String
+    ): Long {
         val values = ContentValues().apply {
             put("username", username)
             put("password", password)
             put("two_fa", twoFa)
             put("cookies", cookies)
+            put("hotmail", hotmail)
         }
         return writableDatabase.insert("entries", null, values)
     }
@@ -50,13 +59,15 @@ class SheetDatabaseHelper(context: Context) :
         username: String,
         password: String,
         twoFa: String,
-        cookies: String
+        cookies: String,
+        hotmail: String
     ): Int {
         val values = ContentValues().apply {
             put("username", username)
             put("password", password)
             put("two_fa", twoFa)
             put("cookies", cookies)
+            put("hotmail", hotmail)
         }
         return writableDatabase.update("entries", values, "id = ?", arrayOf(id.toString()))
     }
@@ -64,7 +75,7 @@ class SheetDatabaseHelper(context: Context) :
     fun getAllEntries(): List<SheetEntry> {
         val list = mutableListOf<SheetEntry>()
         val cursor = readableDatabase.rawQuery(
-            "SELECT id, username, password, two_fa, cookies FROM entries ORDER BY id ASC",
+            "SELECT id, username, password, two_fa, cookies, hotmail FROM entries ORDER BY id ASC",
             null
         )
         cursor.use { c ->
@@ -75,7 +86,8 @@ class SheetDatabaseHelper(context: Context) :
                         username = c.getString(1) ?: "",
                         password = c.getString(2) ?: "",
                         twoFa = c.getString(3) ?: "",
-                        cookies = c.getString(4) ?: ""
+                        cookies = c.getString(4) ?: "",
+                        hotmail = c.getString(5) ?: ""
                     )
                 )
             }
@@ -89,7 +101,7 @@ class SheetDatabaseHelper(context: Context) :
 
     fun buildCsvContent(): String {
         val sb = StringBuilder()
-        sb.append("Serial,Username,Password,2FA,Cookies\n")
+        sb.append("Serial,Username,Password,2FA,Cookies,Hotmail\n")
         val rows = getAllEntries()
         rows.forEachIndexed { index, row ->
             sb.append(
@@ -97,7 +109,8 @@ class SheetDatabaseHelper(context: Context) :
                     "${escapeCsv(row.username)}," +
                     "${escapeCsv(row.password)}," +
                     "${escapeCsv(row.twoFa)}," +
-                    "${escapeCsv(row.cookies)}\n"
+                    "${escapeCsv(row.cookies)}," +
+                    "${escapeCsv(row.hotmail)}\n"
             )
         }
         return sb.toString()

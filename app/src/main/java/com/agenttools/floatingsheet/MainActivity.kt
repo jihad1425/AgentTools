@@ -24,7 +24,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         statusText = TextView(this).apply {
-            textSize = 16f
+            textSize = 15f
+            setPadding(0, 0, 0, 28)
         }
 
         val btnPermission = Button(this).apply {
@@ -32,13 +33,28 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { openOverlaySettings() }
         }
 
-        val btnStart = Button(this).apply {
-            text = "Start Floating Bubble"
-            setOnClickListener { startOverlayService() }
+        val btnStartTwitter = Button(this).apply {
+            text = "Start Twitter Sheet Bubble (+)"
+            setOnClickListener { startBubble(FloatingBubbleService.EXTRA_SHOW_TWITTER) }
         }
 
-        val btnStop = Button(this).apply {
-            text = "Stop Floating Bubble"
+        val btnStopTwitter = Button(this).apply {
+            text = "Stop Twitter Sheet Bubble"
+            setOnClickListener { stopBubble(FloatingBubbleService.EXTRA_SHOW_TWITTER) }
+        }
+
+        val btnStartHotmail = Button(this).apply {
+            text = "Start Hotmail Bubble (Mail)"
+            setOnClickListener { startBubble(FloatingBubbleService.EXTRA_SHOW_HOTMAIL) }
+        }
+
+        val btnStopHotmail = Button(this).apply {
+            text = "Stop Hotmail Bubble"
+            setOnClickListener { stopBubble(FloatingBubbleService.EXTRA_SHOW_HOTMAIL) }
+        }
+
+        val btnStopAll = Button(this).apply {
+            text = "Stop All Bubbles"
             setOnClickListener {
                 stopService(Intent(this@MainActivity, FloatingBubbleService::class.java))
                 updateStatus()
@@ -47,8 +63,11 @@ class MainActivity : AppCompatActivity() {
 
         root.addView(statusText)
         root.addView(btnPermission)
-        root.addView(btnStart)
-        root.addView(btnStop)
+        root.addView(btnStartTwitter)
+        root.addView(btnStopTwitter)
+        root.addView(btnStartHotmail)
+        root.addView(btnStopHotmail)
+        root.addView(btnStopAll)
 
         setContentView(root)
         updateStatus()
@@ -73,13 +92,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun startOverlayService() {
+    private fun startBubble(target: String) {
         if (!hasOverlayPermission()) {
             Toast.makeText(this, "Enable overlay permission first", Toast.LENGTH_SHORT).show()
             openOverlaySettings()
             return
         }
-        val intent = Intent(this, FloatingBubbleService::class.java)
+        val intent = Intent(this, FloatingBubbleService::class.java).apply {
+            action = FloatingBubbleService.ACTION_SHOW_BUBBLE
+            putExtra(FloatingBubbleService.EXTRA_TARGET, target)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(intent)
         } else {
@@ -88,9 +110,18 @@ class MainActivity : AppCompatActivity() {
         updateStatus()
     }
 
+    private fun stopBubble(target: String) {
+        val intent = Intent(this, FloatingBubbleService::class.java).apply {
+            action = FloatingBubbleService.ACTION_HIDE_BUBBLE
+            putExtra(FloatingBubbleService.EXTRA_TARGET, target)
+        }
+        startService(intent)
+        updateStatus()
+    }
+
     private fun updateStatus() {
         statusText.text = if (hasOverlayPermission()) {
-            "Overlay permission: GRANTED\nReady to start Agent Tools bubble."
+            "Overlay permission: GRANTED\nControl Twitter & Hotmail bubbles separately."
         } else {
             "Overlay permission: REQUIRED\nTap Grant Overlay Permission first."
         }

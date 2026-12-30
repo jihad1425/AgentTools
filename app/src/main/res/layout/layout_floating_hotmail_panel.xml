@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/hotmailPanelRoot"
-    android:layout_width="340dp"
-    android:layout_height="420dp"
+    android:layout_width="290dp"
+    android:layout_height="270dp"
     android:background="@drawable/bg_panel_card"
     android:elevation="12dp"
     android:orientation="vertical"
-    android:padding="10dp">
+    android:padding="8dp">
 
     <!-- Drag Header -->
     <LinearLayout
         android:id="@+id/hotmailDragHeader"
         android:layout_width="match_parent"
-        android:layout_height="38dp"
+        android:layout_height="34dp"
         android:background="#1E293B"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="8dp">
+        android:paddingHorizontal="6dp">
 
         <TextView
             android:id="@+id/tvHotmailTitle"
@@ -25,99 +25,100 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Hotmail Lines (0)"
+            android:text="Hotmail (0)"
             android:textColor="#38BDF8"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <Button
             android:id="@+id/btnHotmailResize"
             android:layout_width="wrap_content"
-            android:layout_height="30dp"
+            android:layout_height="26dp"
             android:background="@drawable/bg_pill_btn"
             android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
-            android:text="Expand"
+            android:paddingHorizontal="6dp"
+            android:text="Big"
             android:textColor="#93C5FD"
             android:textSize="10sp" />
 
         <Button
             android:id="@+id/btnHotmailClose"
             android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_marginStart="6dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="4dp"
             android:background="@drawable/bg_pill_btn"
             android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
+            android:paddingHorizontal="6dp"
             android:text="Hide"
             android:textColor="#F87171"
             android:textSize="10sp" />
     </LinearLayout>
 
-    <!-- Bulk Input Area -->
+    <!-- Compact Bulk Input -->
     <EditText
         android:id="@+id/etHotmailBulk"
         android:layout_width="match_parent"
-        android:layout_height="88dp"
-        android:layout_marginTop="6dp"
+        android:layout_height="52dp"
+        android:layout_marginTop="4dp"
         android:background="#0B1120"
         android:gravity="top|start"
-        android:hint="প্রতি লাইনে ১টা করে Hotmail ফুল লাইন পেস্ট করো..."
+        android:hint="Hotmail লাইনগুলো পেস্ট করো..."
         android:inputType="textMultiLine|textNoSuggestions"
-        android:padding="8dp"
+        android:padding="6dp"
         android:textColor="#FFFFFF"
         android:textColorHint="#64748B"
-        android:textSize="12sp" />
+        android:textSize="11sp" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:orientation="horizontal">
 
         <Button
             android:id="@+id/btnAddHotmailLines"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="30dp"
             android:layout_weight="1.4"
             android:background="#2563EB"
             android:text="Add Lines"
             android:textColor="#FFFFFF"
-            android:textSize="11sp" />
+            android:textSize="10sp" />
 
         <Button
             android:id="@+id/btnClearHotmail"
             android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="6dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="4dp"
             android:layout_weight="1"
             android:background="@drawable/bg_pill_btn"
             android:text="Clear"
             android:textColor="#FCA5A5"
-            android:textSize="11sp" />
+            android:textSize="10sp" />
     </LinearLayout>
 
-    <!-- Numbered Click-to-Copy List -->
+    <!-- Compact Scrollable List -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:layout_weight="1"
-        android:background="#090D16">
+        android:background="#090D16"
+        android:fadeScrollbars="false">
 
         <LinearLayout
             android:id="@+id/containerHotmailRows"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="4dp" />
+            android:padding="2dp" />
     </ScrollView>
 
-    <!-- Bottom Resize Handle -->
+    <!-- Bottom Resize Grip -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -125,18 +126,18 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Tap any line to copy"
+            android:text="Tap line to copy (Green = copied)"
             android:textColor="#94A3B8"
-            android:textSize="11sp" />
+            android:textSize="10sp" />
 
         <TextView
             android:id="@+id/hotmailResizeHandle"
-            android:layout_width="36dp"
-            android:layout_height="34dp"
+            android:layout_width="30dp"
+            android:layout_height="26dp"
             android:background="#1E293B"
             android:gravity="center"
             android:text="⤢"
             android:textColor="#93C5FD"
-            android:textSize="15sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 </LinearLayout>

@@ -26,6 +26,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
@@ -172,15 +173,17 @@ class FloatingBubbleService : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             overlayWindowType(),
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = savedX
             y = savedY
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
         }
 
-        // Drag panel from header
         val dragHeader = view.findViewById<LinearLayout>(R.id.dragHeader)
         var dragStartX = 0
         var dragStartY = 0
@@ -227,7 +230,6 @@ class FloatingBubbleService : Service() {
             }
         }
 
-        // Free drag resize handle
         val resizeHandle = view.findViewById<TextView>(R.id.resizeHandle)
         var startW = 0
         var startH = 0
@@ -272,6 +274,25 @@ class FloatingBubbleService : Service() {
         val et2FA = view.findViewById<EditText>(R.id.et2FA)
         val etCookies = view.findViewById<EditText>(R.id.etCookies)
         val etHotmail = view.findViewById<EditText>(R.id.etHotmail)
+
+        fun focusField(editText: EditText) {
+            panelParams?.let { p ->
+                p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+                windowManager.updateViewLayout(view, p)
+            }
+            editText.requestFocus()
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(editText, InputMethodManager.SHOW_IMPLICIT)
+        }
+
+        listOf(etUsername, etPassword, et2FA, etCookies, etHotmail).forEach { et ->
+            et.setOnTouchListener { _, event ->
+                if (event.action == MotionEvent.ACTION_UP) {
+                    focusField(et)
+                }
+                false
+            }
+        }
 
         val btnSaveOrUpdate = view.findViewById<Button>(R.id.btnSaveOrUpdate)
         val btnCancelEdit = view.findViewById<Button>(R.id.btnCancelEdit)
@@ -379,6 +400,7 @@ class FloatingBubbleService : Service() {
                         btnSaveOrUpdate.text = "Update"
                         btnCancelEdit.visibility = View.VISIBLE
                         refreshGrid()
+                        focusField(etUsername)
                     }
                 }
                 rowLayout.addView(editBtn)
@@ -443,8 +465,8 @@ class FloatingBubbleService : Service() {
                 etCookies.text.clear()
                 etHotmail.text.clear()
                 suppressingDraftSave = false
-                etUsername.requestFocus()
                 refreshGrid()
+                focusField(etUsername)
                 exportAndShare(openShare = false)
                 val count = dbHelper.getAllEntries().size
                 Toast.makeText(this, "Saved #$count & CSV synced", Toast.LENGTH_SHORT).show()
@@ -496,7 +518,6 @@ class FloatingBubbleService : Service() {
     private fun exportCsvReliable(fileName: String, content: String): File? {
         val bytes = content.toByteArray(Charsets.UTF_8)
 
-        // 1) Always write reliable app-accessible copy
         val docsDir = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: filesDir
         if (!docsDir.exists()) docsDir.mkdirs()
         val appFile = File(docsDir, fileName)
@@ -506,7 +527,6 @@ class FloatingBubbleService : Service() {
             return null
         }
 
-        // 2) Also save into public Downloads
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {

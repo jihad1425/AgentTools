@@ -34,6 +34,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import org.json.JSONArray
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
@@ -42,17 +43,30 @@ class FloatingBubbleService : Service() {
 
     private lateinit var windowManager: WindowManager
     private lateinit var dbHelper: SheetDatabaseHelper
+
     private var bubbleView: View? = null
+    private var hotmailBubbleView: View? = null
+
     private var panelView: View? = null
     private var panelParams: WindowManager.LayoutParams? = null
 
+    private var hotmailPanelView: View? = null
+    private var hotmailPanelParams: WindowManager.LayoutParams? = null
+
     private var editingId: Long? = null
     private var clearArmed = false
+    private var hotmailClearArmed = false
     private var expandedMode = false
+    private var hotmailExpandedMode = false
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val resetClearRunnable = Runnable {
         clearArmed = false
         panelView?.findViewById<Button>(R.id.btnClear)?.text = "Clear"
+    }
+    private val resetHotmailClearRunnable = Runnable {
+        hotmailClearArmed = false
+        hotmailPanelView?.findViewById<Button>(R.id.btnClearHotmail)?.text = "Clear"
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -63,6 +77,7 @@ class FloatingBubbleService : Service() {
         dbHelper = SheetDatabaseHelper(this)
         startForegroundNotification()
         showBubble()
+        showHotmailBubble()
     }
 
     private fun startForegroundNotification() {
@@ -84,7 +99,7 @@ class FloatingBubbleService : Service() {
             Notification.Builder(this)
         }
             .setContentTitle("Agent Tools")
-            .setContentText("Floating sheet ready")
+            .setContentText("Twitter Sheet & Hotmail bubbles active")
             .setSmallIcon(android.R.drawable.ic_input_add)
             .build()
 
@@ -94,9 +109,7 @@ class FloatingBubbleService : Service() {
     private fun showBubble() {
         if (bubbleView != null) return
 
-        val inflater = LayoutInflater.from(this)
-        val view = inflater.inflate(R.layout.layout_floating_bubble, null)
-
+        val view = LayoutInflater.from(this).inflate(R.layout.layout_floating_bubble, null)
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -105,18 +118,55 @@ class FloatingBubbleService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 28
-            y = 280
+            x = 24
+            y = 260
         }
 
-        val btnBubble = view.findViewById<ImageButton>(R.id.btnBubble)
+        attachBubbleDragAndTap(view, params, view.findViewById(R.id.btnBubble)) {
+            togglePanel()
+        }
+
+        bubbleView = view
+        windowManager.addView(view, params)
+    }
+
+    private fun showHotmailBubble() {
+        if (hotmailBubbleView != null) return
+
+        val view = LayoutInflater.from(this).inflate(R.layout.layout_floating_hotmail_bubble, null)
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayWindowType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 34
+            y = 335
+        }
+
+        attachBubbleDragAndTap(view, params, view.findViewById(R.id.btnHotmailBubble)) {
+            toggleHotmailPanel()
+        }
+
+        hotmailBubbleView = view
+        windowManager.addView(view, params)
+    }
+
+    private fun attachBubbleDragAndTap(
+        view: View,
+        params: WindowManager.LayoutParams,
+        button: ImageButton,
+        onTap: () -> Unit
+    ) {
         var initialX = 0
         var initialY = 0
         var touchX = 0f
         var touchY = 0f
         var moved = false
 
-        btnBubble.setOnTouchListener { _, event ->
+        button.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     initialX = params.x
@@ -138,17 +188,12 @@ class FloatingBubbleService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) {
-                        togglePanel()
-                    }
+                    if (!moved) onTap()
                     true
                 }
                 else -> false
             }
         }
-
-        bubbleView = view
-        windowManager.addView(view, params)
     }
 
     private fun togglePanel() {
@@ -157,15 +202,14 @@ class FloatingBubbleService : Service() {
             return
         }
 
-        val inflater = LayoutInflater.from(this)
-        val view = inflater.inflate(R.layout.layout_floating_panel, null)
+        val view = LayoutInflater.from(this).inflate(R.layout.layout_floating_panel, null)
         val panelRoot = view.findViewById<LinearLayout>(R.id.panelRoot)
 
         val sizePrefs = getSharedPreferences("agent_tools_panel", Context.MODE_PRIVATE)
         val savedWidth = sizePrefs.getInt("width", dp(356))
         val savedHeight = sizePrefs.getInt("height", dp(470))
-        val savedX = sizePrefs.getInt("x", dp(18))
-        val savedY = sizePrefs.getInt("y", dp(120))
+        val savedX = sizePrefs.getInt("x", dp(16))
+        val savedY = sizePrefs.getInt("y", dp(110))
 
         panelRoot.layoutParams = LinearLayout.LayoutParams(savedWidth, savedHeight)
 
@@ -184,85 +228,40 @@ class FloatingBubbleService : Service() {
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
         }
 
-        val dragHeader = view.findViewById<LinearLayout>(R.id.dragHeader)
-        var dragStartX = 0
-        var dragStartY = 0
-        var rawStartX = 0f
-        var rawStartY = 0f
-        dragHeader.setOnTouchListener { _, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    dragStartX = params.x
-                    dragStartY = params.y
-                    rawStartX = event.rawX
-                    rawStartY = event.rawY
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    params.x = (dragStartX + (event.rawX - rawStartX)).toInt()
-                    params.y = (dragStartY + (event.rawY - rawStartY)).toInt()
-                    windowManager.updateViewLayout(view, params)
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    sizePrefs.edit().putInt("x", params.x).putInt("y", params.y).apply()
-                    true
-                }
-                else -> false
-            }
+        attachWindowDrag(view.findViewById(R.id.dragHeader), view, params) { x, y ->
+            sizePrefs.edit().putInt("x", x).putInt("y", y).apply()
         }
 
         val btnResizeMode = view.findViewById<Button>(R.id.btnResizeMode)
-        fun applySize(w: Int, h: Int, label: String) {
-            panelRoot.layoutParams = LinearLayout.LayoutParams(w, h)
-            windowManager.updateViewLayout(view, params)
-            btnResizeMode.text = label
-            sizePrefs.edit().putInt("width", w).putInt("height", h).apply()
-        }
-
         btnResizeMode.setOnClickListener {
             expandedMode = !expandedMode
+            val dm = resources.displayMetrics
             if (expandedMode) {
-                val dm = resources.displayMetrics
-                applySize((dm.widthPixels * 0.96f).toInt(), (dm.heightPixels * 0.78f).toInt(), "Compact")
+                panelRoot.layoutParams = LinearLayout.LayoutParams(
+                    (dm.widthPixels * 0.96f).toInt(),
+                    (dm.heightPixels * 0.78f).toInt()
+                )
+                btnResizeMode.text = "Compact"
             } else {
-                applySize(dp(340), dp(360), "Expand")
+                panelRoot.layoutParams = LinearLayout.LayoutParams(dp(340), dp(360))
+                btnResizeMode.text = "Expand"
             }
+            windowManager.updateViewLayout(view, params)
+            sizePrefs.edit()
+                .putInt("width", panelRoot.layoutParams.width)
+                .putInt("height", panelRoot.layoutParams.height)
+                .apply()
         }
 
-        val resizeHandle = view.findViewById<TextView>(R.id.resizeHandle)
-        var startW = 0
-        var startH = 0
-        var rStartX = 0f
-        var rStartY = 0f
-        resizeHandle.setOnTouchListener { _, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    startW = panelRoot.width.takeIf { it > 0 } ?: savedWidth
-                    startH = panelRoot.height.takeIf { it > 0 } ?: savedHeight
-                    rStartX = event.rawX
-                    rStartY = event.rawY
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dm = resources.displayMetrics
-                    val newW = (startW + (event.rawX - rStartX)).toInt()
-                        .coerceIn(dp(270), (dm.widthPixels * 0.98f).toInt())
-                    val newH = (startH + (event.rawY - rStartY)).toInt()
-                        .coerceIn(dp(250), (dm.heightPixels * 0.85f).toInt())
-                    panelRoot.layoutParams = LinearLayout.LayoutParams(newW, newH)
-                    windowManager.updateViewLayout(view, params)
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    sizePrefs.edit()
-                        .putInt("width", panelRoot.layoutParams.width)
-                        .putInt("height", panelRoot.layoutParams.height)
-                        .apply()
-                    true
-                }
-                else -> false
-            }
+        attachResizeHandle(
+            handle = view.findViewById(R.id.resizeHandle),
+            target = panelRoot,
+            view = view,
+            params = params,
+            fallbackW = savedWidth,
+            fallbackH = savedHeight
+        ) { w, h ->
+            sizePrefs.edit().putInt("width", w).putInt("height", h).apply()
         }
 
         val titleView = view.findViewById<TextView>(R.id.tvSheetTitle)
@@ -275,20 +274,11 @@ class FloatingBubbleService : Service() {
         val etCookies = view.findViewById<EditText>(R.id.etCookies)
         val etHotmail = view.findViewById<EditText>(R.id.etHotmail)
 
-        fun focusField(editText: EditText) {
-            panelParams?.let { p ->
-                p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
-                windowManager.updateViewLayout(view, p)
-            }
-            editText.requestFocus()
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.showSoftInput(editText, InputMethodManager.SHOW_IMPLICIT)
-        }
-
-        listOf(etUsername, etPassword, et2FA, etCookies, etHotmail).forEach { et ->
+        val allInputs = listOf(etUsername, etPassword, et2FA, etCookies, etHotmail)
+        allInputs.forEach { et ->
             et.setOnTouchListener { _, event ->
                 if (event.action == MotionEvent.ACTION_UP) {
-                    focusField(et)
+                    focusField(view, et)
                 }
                 false
             }
@@ -320,21 +310,18 @@ class FloatingBubbleService : Service() {
                 .apply()
         }
 
-        fun clearDraft() {
-            prefs.edit().clear().apply()
-        }
+        fun clearDraft() = prefs.edit().clear().apply()
 
         val watcher = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) = saveDraft()
         }
-        listOf(etUsername, etPassword, et2FA, etCookies, etHotmail)
-            .forEach { it.addTextChangedListener(watcher) }
+        allInputs.forEach { it.addTextChangedListener(watcher) }
 
         fun refreshGrid() {
             val rows = dbHelper.getAllEntries()
-            titleView.text = "Agent Tools (${rows.size})"
+            titleView.text = "Twitter Sheet (${rows.size})"
             nextSerialView.text = if (editingId != null) "ED" else "${rows.size + 1}"
             containerRows.removeAllViews()
 
@@ -400,7 +387,7 @@ class FloatingBubbleService : Service() {
                         btnSaveOrUpdate.text = "Update"
                         btnCancelEdit.visibility = View.VISIBLE
                         refreshGrid()
-                        focusField(etUsername)
+                        focusField(view, etUsername)
                     }
                 }
                 rowLayout.addView(editBtn)
@@ -413,25 +400,20 @@ class FloatingBubbleService : Service() {
             btnSaveOrUpdate.text = "Save"
             btnCancelEdit.visibility = View.GONE
             suppressingDraftSave = true
-            etUsername.text.clear()
-            etPassword.text.clear()
-            et2FA.text.clear()
-            etCookies.text.clear()
-            etHotmail.text.clear()
+            allInputs.forEach { it.text.clear() }
             suppressingDraftSave = false
             refreshGrid()
         }
 
         fun exportAndShare(openShare: Boolean) {
-            val csv = dbHelper.buildCsvContent()
-            val exportedFile = exportCsvReliable("AgentTools_sheet.csv", csv)
-            if (exportedFile == null) {
+            val file = exportCsvReliable("AgentTools_sheet.csv", dbHelper.buildCsvContent())
+            if (file == null) {
                 Toast.makeText(this, "Export ব্যর্থ হয়েছে", Toast.LENGTH_SHORT).show()
                 return
             }
             if (openShare) {
                 Toast.makeText(this, "Exported: Downloads & Documents", Toast.LENGTH_SHORT).show()
-                shareCsvFile(exportedFile)
+                shareCsvFile(file)
             }
         }
 
@@ -453,28 +435,24 @@ class FloatingBubbleService : Service() {
             if (currentEditId != null) {
                 dbHelper.updateEntry(currentEditId, u, p, t, c, h)
                 exitEditMode()
-                exportAndShare(openShare = false)
+                exportAndShare(false)
                 Toast.makeText(this, "Updated & CSV synced", Toast.LENGTH_SHORT).show()
             } else {
                 dbHelper.insertEntry(u, p, t, c, h)
                 clearDraft()
                 suppressingDraftSave = true
-                etUsername.text.clear()
-                etPassword.text.clear()
-                et2FA.text.clear()
-                etCookies.text.clear()
-                etHotmail.text.clear()
+                allInputs.forEach { it.text.clear() }
                 suppressingDraftSave = false
                 refreshGrid()
-                focusField(etUsername)
-                exportAndShare(openShare = false)
+                focusField(view, etUsername)
+                exportAndShare(false)
                 val count = dbHelper.getAllEntries().size
                 Toast.makeText(this, "Saved #$count & CSV synced", Toast.LENGTH_SHORT).show()
             }
         }
 
         btnCancelEdit.setOnClickListener { exitEditMode() }
-        btnExport.setOnClickListener { exportAndShare(openShare = true) }
+        btnExport.setOnClickListener { exportAndShare(true) }
 
         btnClear.setOnClickListener {
             if (!clearArmed) {
@@ -490,7 +468,7 @@ class FloatingBubbleService : Service() {
                 dbHelper.clearAll()
                 clearDraft()
                 exitEditMode()
-                exportAndShare(openShare = false)
+                exportAndShare(false)
                 Toast.makeText(this, "সব ডেটা ক্লিয়ার করা হয়েছে", Toast.LENGTH_SHORT).show()
             }
         }
@@ -503,6 +481,290 @@ class FloatingBubbleService : Service() {
         panelParams = params
         panelView = view
         windowManager.addView(view, params)
+    }
+
+    private fun toggleHotmailPanel() {
+        if (hotmailPanelView != null) {
+            removeHotmailPanel()
+            return
+        }
+
+        val view = LayoutInflater.from(this).inflate(R.layout.layout_floating_hotmail_panel, null)
+        val panelRoot = view.findViewById<LinearLayout>(R.id.hotmailPanelRoot)
+
+        val prefs = getSharedPreferences("agent_tools_hotmail_vault", Context.MODE_PRIVATE)
+        val savedWidth = prefs.getInt("width", dp(340))
+        val savedHeight = prefs.getInt("height", dp(420))
+        val savedX = prefs.getInt("x", dp(24))
+        val savedY = prefs.getInt("y", dp(150))
+
+        panelRoot.layoutParams = LinearLayout.LayoutParams(savedWidth, savedHeight)
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayWindowType(),
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = savedX
+            y = savedY
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+        }
+
+        attachWindowDrag(view.findViewById(R.id.hotmailDragHeader), view, params) { x, y ->
+            prefs.edit().putInt("x", x).putInt("y", y).apply()
+        }
+
+        val btnResize = view.findViewById<Button>(R.id.btnHotmailResize)
+        btnResize.setOnClickListener {
+            hotmailExpandedMode = !hotmailExpandedMode
+            val dm = resources.displayMetrics
+            if (hotmailExpandedMode) {
+                panelRoot.layoutParams = LinearLayout.LayoutParams(
+                    (dm.widthPixels * 0.94f).toInt(),
+                    (dm.heightPixels * 0.72f).toInt()
+                )
+                btnResize.text = "Compact"
+            } else {
+                panelRoot.layoutParams = LinearLayout.LayoutParams(dp(330), dp(340))
+                btnResize.text = "Expand"
+            }
+            windowManager.updateViewLayout(view, params)
+            prefs.edit()
+                .putInt("width", panelRoot.layoutParams.width)
+                .putInt("height", panelRoot.layoutParams.height)
+                .apply()
+        }
+
+        attachResizeHandle(
+            handle = view.findViewById(R.id.hotmailResizeHandle),
+            target = panelRoot,
+            view = view,
+            params = params,
+            fallbackW = savedWidth,
+            fallbackH = savedHeight
+        ) { w, h ->
+            prefs.edit().putInt("width", w).putInt("height", h).apply()
+        }
+
+        val titleTv = view.findViewById<TextView>(R.id.tvHotmailTitle)
+        val etBulk = view.findViewById<EditText>(R.id.etHotmailBulk)
+        val container = view.findViewById<LinearLayout>(R.id.containerHotmailRows)
+        val btnAdd = view.findViewById<Button>(R.id.btnAddHotmailLines)
+        val btnClear = view.findViewById<Button>(R.id.btnClearHotmail)
+        val btnClose = view.findViewById<Button>(R.id.btnHotmailClose)
+
+        etBulk.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_UP) {
+                focusField(view, etBulk)
+            }
+            false
+        }
+
+        fun loadLines(): MutableList<String> {
+            val raw = prefs.getString("lines_json", "[]") ?: "[]"
+            val arr = JSONArray(raw)
+            val list = mutableListOf<String>()
+            for (i in 0 until arr.length()) {
+                list.add(arr.optString(i, ""))
+            }
+            return list
+        }
+
+        fun saveLines(list: List<String>) {
+            val arr = JSONArray()
+            list.forEach { arr.put(it) }
+            prefs.edit().putString("lines_json", arr.toString()).apply()
+        }
+
+        fun renderLines() {
+            val lines = loadLines()
+            titleTv.text = "Hotmail Lines (${lines.size})"
+            container.removeAllViews()
+
+            lines.forEachIndexed { idx, line ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(6), dp(8), dp(6), dp(8))
+                    setBackgroundColor(
+                        if (idx % 2 == 0) Color.parseColor("#111827")
+                        else Color.parseColor("#172033")
+                    )
+                    setOnClickListener {
+                        copyToClipboard("Hotmail #${idx + 1}", line)
+                    }
+                }
+
+                val numTv = TextView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(34), LinearLayout.LayoutParams.WRAP_CONTENT)
+                    text = "${idx + 1}."
+                    setTextColor(Color.parseColor("#38BDF8"))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                }
+
+                val lineTv = TextView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    text = line
+                    setTextColor(Color.WHITE)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    maxLines = 2
+                }
+
+                val delTv = TextView(this).apply {
+                    text = "✕"
+                    setPadding(dp(8), 0, dp(4), 0)
+                    setTextColor(Color.parseColor("#F87171"))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                    setOnClickListener {
+                        val updated = loadLines().toMutableList().apply { removeAt(idx) }
+                        saveLines(updated)
+                        renderLines()
+                        Toast.makeText(this@FloatingBubbleService, "Line #${idx + 1} removed", Toast.LENGTH_SHORT).show()
+                    }
+                }
+
+                row.addView(numTv)
+                row.addView(lineTv)
+                row.addView(delTv)
+                container.addView(row)
+            }
+        }
+
+        renderLines()
+
+        btnAdd.setOnClickListener {
+            val newLines = etBulk.text.toString()
+                .split("\n")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+
+            if (newLines.isEmpty()) {
+                Toast.makeText(this, "অন্তত ১টা Hotmail লাইন দাও", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            val updated = loadLines().apply { addAll(newLines) }
+            saveLines(updated)
+            etBulk.text.clear()
+            renderLines()
+            Toast.makeText(this, "${newLines.size}টা লাইন যুক্ত হয়েছে", Toast.LENGTH_SHORT).show()
+        }
+
+        btnClear.setOnClickListener {
+            if (!hotmailClearArmed) {
+                hotmailClearArmed = true
+                btnClear.text = "Confirm?"
+                Toast.makeText(this, "সব মুছতে ৪ সেকেন্ডে আবার Clear চাপো", Toast.LENGTH_SHORT).show()
+                mainHandler.removeCallbacks(resetHotmailClearRunnable)
+                mainHandler.postDelayed(resetHotmailClearRunnable, 4000)
+            } else {
+                mainHandler.removeCallbacks(resetHotmailClearRunnable)
+                hotmailClearArmed = false
+                btnClear.text = "Clear"
+                saveLines(emptyList())
+                renderLines()
+                Toast.makeText(this, "Hotmail লিস্ট ক্লিয়ার হয়েছে", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        btnClose.setOnClickListener { removeHotmailPanel() }
+
+        hotmailPanelParams = params
+        hotmailPanelView = view
+        windowManager.addView(view, params)
+    }
+
+    private fun attachWindowDrag(
+        handle: View,
+        targetView: View,
+        params: WindowManager.LayoutParams,
+        onSavePos: (Int, Int) -> Unit
+    ) {
+        var startX = 0
+        var startY = 0
+        var rawX = 0f
+        var rawY = 0f
+
+        handle.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = params.x
+                    startY = params.y
+                    rawX = event.rawX
+                    rawY = event.rawY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    params.x = (startX + (event.rawX - rawX)).toInt()
+                    params.y = (startY + (event.rawY - rawY)).toInt()
+                    windowManager.updateViewLayout(targetView, params)
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    onSavePos(params.x, params.y)
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun attachResizeHandle(
+        handle: View,
+        target: LinearLayout,
+        view: View,
+        params: WindowManager.LayoutParams,
+        fallbackW: Int,
+        fallbackH: Int,
+        onSaveSize: (Int, Int) -> Unit
+    ) {
+        var startW = 0
+        var startH = 0
+        var rawX = 0f
+        var rawY = 0f
+
+        handle.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    startW = target.width.takeIf { it > 0 } ?: fallbackW
+                    startH = target.height.takeIf { it > 0 } ?: fallbackH
+                    rawX = event.rawX
+                    rawY = event.rawY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dm = resources.displayMetrics
+                    val newW = (startW + (event.rawX - rawX)).toInt()
+                        .coerceIn(dp(260), (dm.widthPixels * 0.98f).toInt())
+                    val newH = (startH + (event.rawY - rawY)).toInt()
+                        .coerceIn(dp(240), (dm.heightPixels * 0.85f).toInt())
+                    target.layoutParams = LinearLayout.LayoutParams(newW, newH)
+                    windowManager.updateViewLayout(view, params)
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    onSaveSize(target.layoutParams.width, target.layoutParams.height)
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun focusField(targetView: View, editText: EditText) {
+        val currentParams = if (targetView === panelView) panelParams else hotmailPanelParams
+        currentParams?.let { p ->
+            p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+            windowManager.updateViewLayout(targetView, p)
+        }
+        editText.requestFocus()
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.showSoftInput(editText, InputMethodManager.SHOW_IMPLICIT)
     }
 
     private fun copyToClipboard(label: String, value: String) {
@@ -587,6 +849,16 @@ class FloatingBubbleService : Service() {
         panelParams = null
     }
 
+    private fun removeHotmailPanel() {
+        mainHandler.removeCallbacks(resetHotmailClearRunnable)
+        hotmailClearArmed = false
+        hotmailPanelView?.let {
+            windowManager.removeView(it)
+            hotmailPanelView = null
+        }
+        hotmailPanelParams = null
+    }
+
     private fun overlayWindowType(): Int {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -598,9 +870,14 @@ class FloatingBubbleService : Service() {
 
     override fun onDestroy() {
         removePanel()
+        removeHotmailPanel()
         bubbleView?.let {
             windowManager.removeView(it)
             bubbleView = null
+        }
+        hotmailBubbleView?.let {
+            windowManager.removeView(it)
+            hotmailBubbleView = null
         }
         super.onDestroy()
     }

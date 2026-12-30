@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
@@ -31,6 +32,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
@@ -41,9 +43,11 @@ class FloatingBubbleService : Service() {
     private lateinit var dbHelper: SheetDatabaseHelper
     private var bubbleView: View? = null
     private var panelView: View? = null
+    private var panelParams: WindowManager.LayoutParams? = null
 
     private var editingId: Long? = null
     private var clearArmed = false
+    private var expandedMode = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private val resetClearRunnable = Runnable {
         clearArmed = false
@@ -79,8 +83,8 @@ class FloatingBubbleService : Service() {
             Notification.Builder(this)
         }
             .setContentTitle("Agent Tools")
-            .setContentText("Username | Password | 2FA | Cookies sheet ready")
-            .setSmallIcon(android.R.drawable.ic_menu_add)
+            .setContentText("Floating sheet ready")
+            .setSmallIcon(android.R.drawable.ic_input_add)
             .build()
 
         startForeground(1, notification)
@@ -100,8 +104,8 @@ class FloatingBubbleService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 40
-            y = 300
+            x = 28
+            y = 280
         }
 
         val btnBubble = view.findViewById<ImageButton>(R.id.btnBubble)
@@ -154,6 +158,15 @@ class FloatingBubbleService : Service() {
 
         val inflater = LayoutInflater.from(this)
         val view = inflater.inflate(R.layout.layout_floating_panel, null)
+        val panelRoot = view.findViewById<LinearLayout>(R.id.panelRoot)
+
+        val sizePrefs = getSharedPreferences("agent_tools_panel", Context.MODE_PRIVATE)
+        val savedWidth = sizePrefs.getInt("width", dp(356))
+        val savedHeight = sizePrefs.getInt("height", dp(470))
+        val savedX = sizePrefs.getInt("x", dp(18))
+        val savedY = sizePrefs.getInt("y", dp(120))
+
+        panelRoot.layoutParams = LinearLayout.LayoutParams(savedWidth, savedHeight)
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -162,7 +175,92 @@ class FloatingBubbleService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.CENTER
+            gravity = Gravity.TOP or Gravity.START
+            x = savedX
+            y = savedY
+        }
+
+        // Drag panel from header
+        val dragHeader = view.findViewById<LinearLayout>(R.id.dragHeader)
+        var dragStartX = 0
+        var dragStartY = 0
+        var rawStartX = 0f
+        var rawStartY = 0f
+        dragHeader.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    dragStartX = params.x
+                    dragStartY = params.y
+                    rawStartX = event.rawX
+                    rawStartY = event.rawY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    params.x = (dragStartX + (event.rawX - rawStartX)).toInt()
+                    params.y = (dragStartY + (event.rawY - rawStartY)).toInt()
+                    windowManager.updateViewLayout(view, params)
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    sizePrefs.edit().putInt("x", params.x).putInt("y", params.y).apply()
+                    true
+                }
+                else -> false
+            }
+        }
+
+        val btnResizeMode = view.findViewById<Button>(R.id.btnResizeMode)
+        fun applySize(w: Int, h: Int, label: String) {
+            panelRoot.layoutParams = LinearLayout.LayoutParams(w, h)
+            windowManager.updateViewLayout(view, params)
+            btnResizeMode.text = label
+            sizePrefs.edit().putInt("width", w).putInt("height", h).apply()
+        }
+
+        btnResizeMode.setOnClickListener {
+            expandedMode = !expandedMode
+            if (expandedMode) {
+                val dm = resources.displayMetrics
+                applySize((dm.widthPixels * 0.96f).toInt(), (dm.heightPixels * 0.78f).toInt(), "Compact")
+            } else {
+                applySize(dp(340), dp(360), "Expand")
+            }
+        }
+
+        // Free drag resize handle
+        val resizeHandle = view.findViewById<TextView>(R.id.resizeHandle)
+        var startW = 0
+        var startH = 0
+        var rStartX = 0f
+        var rStartY = 0f
+        resizeHandle.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    startW = panelRoot.width.takeIf { it > 0 } ?: savedWidth
+                    startH = panelRoot.height.takeIf { it > 0 } ?: savedHeight
+                    rStartX = event.rawX
+                    rStartY = event.rawY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dm = resources.displayMetrics
+                    val newW = (startW + (event.rawX - rStartX)).toInt()
+                        .coerceIn(dp(270), (dm.widthPixels * 0.98f).toInt())
+                    val newH = (startH + (event.rawY - rStartY)).toInt()
+                        .coerceIn(dp(250), (dm.heightPixels * 0.85f).toInt())
+                    panelRoot.layoutParams = LinearLayout.LayoutParams(newW, newH)
+                    windowManager.updateViewLayout(view, params)
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    sizePrefs.edit()
+                        .putInt("width", panelRoot.layoutParams.width)
+                        .putInt("height", panelRoot.layoutParams.height)
+                        .apply()
+                    true
+                }
+                else -> false
+            }
         }
 
         val titleView = view.findViewById<TextView>(R.id.tvSheetTitle)
@@ -173,6 +271,7 @@ class FloatingBubbleService : Service() {
         val etPassword = view.findViewById<EditText>(R.id.etPassword)
         val et2FA = view.findViewById<EditText>(R.id.et2FA)
         val etCookies = view.findViewById<EditText>(R.id.etCookies)
+        val etHotmail = view.findViewById<EditText>(R.id.etHotmail)
 
         val btnSaveOrUpdate = view.findViewById<Button>(R.id.btnSaveOrUpdate)
         val btnCancelEdit = view.findViewById<Button>(R.id.btnCancelEdit)
@@ -186,6 +285,7 @@ class FloatingBubbleService : Service() {
         etPassword.setText(prefs.getString("draft_p", "") ?: "")
         et2FA.setText(prefs.getString("draft_2fa", "") ?: "")
         etCookies.setText(prefs.getString("draft_c", "") ?: "")
+        etHotmail.setText(prefs.getString("draft_h", "") ?: "")
         suppressingDraftSave = false
 
         fun saveDraft() {
@@ -195,6 +295,7 @@ class FloatingBubbleService : Service() {
                 .putString("draft_p", etPassword.text.toString())
                 .putString("draft_2fa", et2FA.text.toString())
                 .putString("draft_c", etCookies.text.toString())
+                .putString("draft_h", etHotmail.text.toString())
                 .apply()
         }
 
@@ -205,15 +306,14 @@ class FloatingBubbleService : Service() {
         val watcher = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                saveDraft()
-            }
+            override fun afterTextChanged(s: Editable?) = saveDraft()
         }
-        listOf(etUsername, etPassword, et2FA, etCookies).forEach { it.addTextChangedListener(watcher) }
+        listOf(etUsername, etPassword, et2FA, etCookies, etHotmail)
+            .forEach { it.addTextChangedListener(watcher) }
 
         fun refreshGrid() {
             val rows = dbHelper.getAllEntries()
-            titleView.text = "Agent Tools Sheet (${rows.size})"
+            titleView.text = "Agent Tools (${rows.size})"
             nextSerialView.text = if (editingId != null) "ED" else "${rows.size + 1}"
             containerRows.removeAllViews()
 
@@ -222,8 +322,8 @@ class FloatingBubbleService : Service() {
                     orientation = LinearLayout.HORIZONTAL
                     setBackgroundColor(
                         if (editingId == entry.id) Color.parseColor("#2A3B1E")
-                        else if (index % 2 == 0) Color.parseColor("#131923")
-                        else Color.parseColor("#18202C")
+                        else if (index % 2 == 0) Color.parseColor("#111827")
+                        else Color.parseColor("#172033")
                     )
                 }
 
@@ -240,7 +340,8 @@ class FloatingBubbleService : Service() {
                     "Username" to entry.username to 115,
                     "Password" to entry.password to 115,
                     "2FA" to entry.twoFa to 110,
-                    "Cookies" to entry.cookies to 160
+                    "Cookies" to entry.cookies to 160,
+                    "Hotmail" to entry.hotmail to 150
                 )
 
                 cells.forEach { (pair, widthDp) ->
@@ -255,9 +356,7 @@ class FloatingBubbleService : Service() {
                         setTextColor(Color.WHITE)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                         maxLines = 1
-                        setOnClickListener {
-                            copyToClipboard(label, value)
-                        }
+                        setOnClickListener { copyToClipboard(label, value) }
                     }
                     rowLayout.addView(cellTv)
                 }
@@ -275,6 +374,7 @@ class FloatingBubbleService : Service() {
                         etPassword.setText(entry.password)
                         et2FA.setText(entry.twoFa)
                         etCookies.setText(entry.cookies)
+                        etHotmail.setText(entry.hotmail)
                         suppressingDraftSave = false
                         btnSaveOrUpdate.text = "Update"
                         btnCancelEdit.visibility = View.VISIBLE
@@ -282,7 +382,6 @@ class FloatingBubbleService : Service() {
                     }
                 }
                 rowLayout.addView(editBtn)
-
                 containerRows.addView(rowLayout)
             }
         }
@@ -296,18 +395,21 @@ class FloatingBubbleService : Service() {
             etPassword.text.clear()
             et2FA.text.clear()
             etCookies.text.clear()
+            etHotmail.text.clear()
             suppressingDraftSave = false
             refreshGrid()
         }
 
-        fun instantExport(showToast: Boolean) {
-            val savedPath = saveCsvToDownloads("AgentTools_sheet.csv", dbHelper.buildCsvContent())
-            if (showToast) {
-                if (savedPath != null) {
-                    Toast.makeText(this, "Exported: $savedPath", Toast.LENGTH_LONG).show()
-                } else {
-                    Toast.makeText(this, "Export ব্যর্থ হয়েছে", Toast.LENGTH_SHORT).show()
-                }
+        fun exportAndShare(openShare: Boolean) {
+            val csv = dbHelper.buildCsvContent()
+            val exportedFile = exportCsvReliable("AgentTools_sheet.csv", csv)
+            if (exportedFile == null) {
+                Toast.makeText(this, "Export ব্যর্থ হয়েছে", Toast.LENGTH_SHORT).show()
+                return
+            }
+            if (openShare) {
+                Toast.makeText(this, "Exported: Downloads & Documents", Toast.LENGTH_SHORT).show()
+                shareCsvFile(exportedFile)
             }
         }
 
@@ -318,42 +420,39 @@ class FloatingBubbleService : Service() {
             val p = etPassword.text.toString().trim()
             val t = et2FA.text.toString().trim()
             val c = etCookies.text.toString().trim()
+            val h = etHotmail.text.toString().trim()
 
-            if (u.isEmpty() && p.isEmpty() && t.isEmpty() && c.isEmpty()) {
+            if (u.isEmpty() && p.isEmpty() && t.isEmpty() && c.isEmpty() && h.isEmpty()) {
                 Toast.makeText(this, "অন্তত একটা ঘর পূরণ করো", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
             val currentEditId = editingId
             if (currentEditId != null) {
-                dbHelper.updateEntry(currentEditId, u, p, t, c)
+                dbHelper.updateEntry(currentEditId, u, p, t, c, h)
                 exitEditMode()
-                instantExport(showToast = false)
+                exportAndShare(openShare = false)
                 Toast.makeText(this, "Updated & CSV synced", Toast.LENGTH_SHORT).show()
             } else {
-                dbHelper.insertEntry(u, p, t, c)
+                dbHelper.insertEntry(u, p, t, c, h)
                 clearDraft()
                 suppressingDraftSave = true
                 etUsername.text.clear()
                 etPassword.text.clear()
                 et2FA.text.clear()
                 etCookies.text.clear()
+                etHotmail.text.clear()
                 suppressingDraftSave = false
                 etUsername.requestFocus()
                 refreshGrid()
-                instantExport(showToast = false)
+                exportAndShare(openShare = false)
                 val count = dbHelper.getAllEntries().size
                 Toast.makeText(this, "Saved #$count & CSV synced", Toast.LENGTH_SHORT).show()
             }
         }
 
-        btnCancelEdit.setOnClickListener {
-            exitEditMode()
-        }
-
-        btnExport.setOnClickListener {
-            instantExport(showToast = true)
-        }
+        btnCancelEdit.setOnClickListener { exitEditMode() }
+        btnExport.setOnClickListener { exportAndShare(openShare = true) }
 
         btnClear.setOnClickListener {
             if (!clearArmed) {
@@ -369,7 +468,7 @@ class FloatingBubbleService : Service() {
                 dbHelper.clearAll()
                 clearDraft()
                 exitEditMode()
-                instantExport(showToast = false)
+                exportAndShare(openShare = false)
                 Toast.makeText(this, "সব ডেটা ক্লিয়ার করা হয়েছে", Toast.LENGTH_SHORT).show()
             }
         }
@@ -379,6 +478,7 @@ class FloatingBubbleService : Service() {
             removePanel()
         }
 
+        panelParams = params
         panelView = view
         windowManager.addView(view, params)
     }
@@ -393,32 +493,64 @@ class FloatingBubbleService : Service() {
         Toast.makeText(this, "$label কপি হয়েছে", Toast.LENGTH_SHORT).show()
     }
 
-    private fun saveCsvToDownloads(fileName: String, content: String): String? {
-        return try {
+    private fun exportCsvReliable(fileName: String, content: String): File? {
+        val bytes = content.toByteArray(Charsets.UTF_8)
+
+        // 1) Always write reliable app-accessible copy
+        val docsDir = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: filesDir
+        if (!docsDir.exists()) docsDir.mkdirs()
+        val appFile = File(docsDir, fileName)
+        try {
+            FileOutputStream(appFile).use { it.write(bytes) }
+        } catch (_: Exception) {
+            return null
+        }
+
+        // 2) Also save into public Downloads
+        try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, fileName)
                     put(MediaStore.Downloads.MIME_TYPE, "text/csv")
                     put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.Downloads.IS_PENDING, 1)
                 }
                 val resolver = contentResolver
-                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
-                resolver.openOutputStream(uri)?.use { out ->
-                    out.write(content.toByteArray(Charsets.UTF_8))
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                if (uri != null) {
+                    resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    values.clear()
+                    values.put(MediaStore.Downloads.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
                 }
-                "Downloads/$fileName"
             } else {
                 @Suppress("DEPRECATION")
-                val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                if (!dir.exists()) dir.mkdirs()
-                val file = File(dir, fileName)
-                FileOutputStream(file).use { out ->
-                    out.write(content.toByteArray(Charsets.UTF_8))
-                }
-                file.absolutePath
+                val pubDownloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                if (!pubDownloads.exists()) pubDownloads.mkdirs()
+                FileOutputStream(File(pubDownloads, fileName)).use { it.write(bytes) }
             }
         } catch (_: Exception) {
-            null
+            // Keep appFile fallback
+        }
+
+        return appFile
+    }
+
+    private fun shareCsvFile(file: File) {
+        try {
+            val uri: Uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/csv"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val chooser = Intent.createChooser(intent, "Save or Share CSV").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(chooser)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Saved to ${file.absolutePath}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -432,6 +564,7 @@ class FloatingBubbleService : Service() {
             windowManager.removeView(it)
             panelView = null
         }
+        panelParams = null
     }
 
     private fun overlayWindowType(): Int {

@@ -6,10 +6,10 @@
 
     <ImageButton
         android:id="@+id/btnBubble"
-        android:layout_width="60dp"
-        android:layout_height="60dp"
+        android:layout_width="58dp"
+        android:layout_height="58dp"
         android:background="@drawable/bg_bubble_card"
-        android:contentDescription="Open Agent Tools"
+        android:contentDescription="Open Twitter Sheet"
         android:elevation="8dp"
         android:padding="14dp"
         android:scaleType="fitCenter"

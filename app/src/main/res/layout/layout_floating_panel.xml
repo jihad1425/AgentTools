@@ -1,41 +1,64 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="360dp"
-    android:layout_height="490dp"
-    android:background="#12161F"
+    android:id="@+id/panelRoot"
+    android:layout_width="356dp"
+    android:layout_height="470dp"
+    android:background="@drawable/bg_panel_card"
+    android:elevation="12dp"
     android:orientation="vertical"
     android:padding="10dp">
 
-    <!-- Top Bar -->
+    <!-- Draggable Top Header -->
     <LinearLayout
+        android:id="@+id/dragHeader"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="38dp"
+        android:background="#1E293B"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingBottom="6dp">
+        android:paddingHorizontal="8dp">
 
         <TextView
             android:id="@+id/tvSheetTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Agent Tools Sheet (0)"
-            android:textColor="#FFFFFF"
-            android:textSize="14sp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Agent Tools (0)"
+            android:textColor="#F8FAFC"
+            android:textSize="13sp"
             android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnResizeMode"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_pill_btn"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:text="Expand"
+            android:textColor="#93C5FD"
+            android:textSize="10sp" />
 
         <Button
             android:id="@+id/btnClose"
             android:layout_width="wrap_content"
-            android:layout_height="34dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_pill_btn"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
             android:text="Hide"
-            android:textSize="11sp" />
+            android:textColor="#F87171"
+            android:textSize="10sp" />
     </LinearLayout>
 
     <!-- Horizontal Sheet Area -->
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginTop="6dp"
         android:layout_weight="1"
         android:fillViewport="true">
 
@@ -47,8 +70,8 @@
             <!-- Column Titles -->
             <LinearLayout
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:background="#22304A"
+                android:layout_height="32dp"
+                android:background="#1D4ED8"
                 android:orientation="horizontal">
 
                 <TextView
@@ -56,7 +79,7 @@
                     android:layout_height="match_parent"
                     android:gravity="center"
                     android:text="#"
-                    android:textColor="#93C5FD"
+                    android:textColor="#EFF6FF"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -67,7 +90,7 @@
                     android:gravity="center_vertical"
                     android:paddingHorizontal="6dp"
                     android:text="Username"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#FFFFFF"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -78,7 +101,7 @@
                     android:gravity="center_vertical"
                     android:paddingHorizontal="6dp"
                     android:text="Password"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#FFFFFF"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -89,7 +112,7 @@
                     android:gravity="center_vertical"
                     android:paddingHorizontal="6dp"
                     android:text="2FA"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#FFFFFF"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -100,7 +123,18 @@
                     android:gravity="center_vertical"
                     android:paddingHorizontal="6dp"
                     android:text="Cookies"
-                    android:textColor="#E2E8F0"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="150dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="2dp"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="6dp"
+                    android:text="Hotmail"
+                    android:textColor="#FFFFFF"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -110,17 +144,17 @@
                     android:layout_marginStart="2dp"
                     android:gravity="center"
                     android:text="Action"
-                    android:textColor="#93C5FD"
+                    android:textColor="#EFF6FF"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Draft Input Row (auto-saved) -->
+            <!-- Draft Input Row -->
             <LinearLayout
                 android:layout_width="wrap_content"
-                android:layout_height="42dp"
+                android:layout_height="40dp"
                 android:layout_marginTop="2dp"
-                android:background="#1B2432"
+                android:background="#1E293B"
                 android:orientation="horizontal">
 
                 <TextView
@@ -138,7 +172,7 @@
                     android:layout_width="115dp"
                     android:layout_height="match_parent"
                     android:layout_marginStart="2dp"
-                    android:background="#111827"
+                    android:background="#0B1120"
                     android:hint="Username"
                     android:inputType="textNoSuggestions"
                     android:paddingHorizontal="6dp"
@@ -152,7 +186,7 @@
                     android:layout_width="115dp"
                     android:layout_height="match_parent"
                     android:layout_marginStart="2dp"
-                    android:background="#111827"
+                    android:background="#0B1120"
                     android:hint="Password"
                     android:inputType="textVisiblePassword"
                     android:paddingHorizontal="6dp"
@@ -166,7 +200,7 @@
                     android:layout_width="110dp"
                     android:layout_height="match_parent"
                     android:layout_marginStart="2dp"
-                    android:background="#111827"
+                    android:background="#0B1120"
                     android:hint="2FA"
                     android:inputType="textNoSuggestions"
                     android:paddingHorizontal="6dp"
@@ -180,9 +214,23 @@
                     android:layout_width="160dp"
                     android:layout_height="match_parent"
                     android:layout_marginStart="2dp"
-                    android:background="#111827"
+                    android:background="#0B1120"
                     android:hint="Cookies"
                     android:inputType="textNoSuggestions"
+                    android:paddingHorizontal="6dp"
+                    android:singleLine="true"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#64748B"
+                    android:textSize="12sp" />
+
+                <EditText
+                    android:id="@+id/etHotmail"
+                    android:layout_width="150dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="2dp"
+                    android:background="#0B1120"
+                    android:hint="Hotmail"
+                    android:inputType="textEmailAddress|textNoSuggestions"
                     android:paddingHorizontal="6dp"
                     android:singleLine="true"
                     android:textColor="#FFFFFF"
@@ -194,8 +242,10 @@
                     android:layout_width="64dp"
                     android:layout_height="match_parent"
                     android:layout_marginStart="2dp"
+                    android:background="#2563EB"
                     android:padding="0dp"
                     android:text="Save"
+                    android:textColor="#FFFFFF"
                     android:textSize="11sp" />
             </LinearLayout>
 
@@ -205,7 +255,7 @@
                 android:layout_height="0dp"
                 android:layout_marginTop="4dp"
                 android:layout_weight="1"
-                android:background="#0B0F17">
+                android:background="#090D16">
 
                 <LinearLayout
                     android:id="@+id/containerRows"
@@ -216,38 +266,56 @@
         </LinearLayout>
     </HorizontalScrollView>
 
-    <!-- Bottom Controls -->
+    <!-- Bottom Controls + Resize Grip -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <Button
             android:id="@+id/btnCancelEdit"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_weight="0.8"
+            android:background="@drawable/bg_pill_btn"
             android:text="Cancel"
+            android:textColor="#E2E8F0"
             android:textSize="11sp"
             android:visibility="gone" />
 
         <Button
             android:id="@+id/btnExport"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_marginStart="4dp"
-            android:layout_weight="1.2"
+            android:layout_weight="1.3"
+            android:background="#16A34A"
             android:text="Export CSV"
+            android:textColor="#FFFFFF"
             android:textSize="11sp" />
 
         <Button
             android:id="@+id/btnClear"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
+            android:background="@drawable/bg_pill_btn"
             android:text="Clear"
+            android:textColor="#FCA5A5"
             android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/resizeHandle"
+            android:layout_width="36dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="6dp"
+            android:background="#1E293B"
+            android:gravity="center"
+            android:text="⤢"
+            android:textColor="#93C5FD"
+            android:textSize="15sp" />
     </LinearLayout>
 </LinearLayout>

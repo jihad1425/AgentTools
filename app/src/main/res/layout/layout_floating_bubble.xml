@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:padding="4dp">
 
     <ImageButton
         android:id="@+id/btnBubble"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:background="@android:drawable/ic_menu_add"
-        android:contentDescription="Open Agent Tools" />
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:background="@drawable/bg_bubble_card"
+        android:contentDescription="Open Agent Tools"
+        android:elevation="8dp"
+        android:padding="14dp"
+        android:scaleType="fitCenter"
+        android:src="@android:drawable/ic_input_add"
+        android:tint="#FFFFFF" />
 </FrameLayout>

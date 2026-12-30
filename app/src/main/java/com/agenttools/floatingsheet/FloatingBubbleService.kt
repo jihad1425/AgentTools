@@ -41,6 +41,14 @@ import kotlin.math.abs
 
 class FloatingBubbleService : Service() {
 
+    companion object {
+        const val ACTION_SHOW_BUBBLE = "com.agenttools.floatingsheet.SHOW_BUBBLE"
+        const val ACTION_HIDE_BUBBLE = "com.agenttools.floatingsheet.HIDE_BUBBLE"
+        const val EXTRA_TARGET = "extra_target"
+        const val EXTRA_SHOW_TWITTER = "twitter"
+        const val EXTRA_SHOW_HOTMAIL = "hotmail"
+    }
+
     private lateinit var windowManager: WindowManager
     private lateinit var dbHelper: SheetDatabaseHelper
 
@@ -76,8 +84,44 @@ class FloatingBubbleService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         dbHelper = SheetDatabaseHelper(this)
         startForegroundNotification()
-        showBubble()
-        showHotmailBubble()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForegroundNotification()
+        val action = intent?.action
+        val target = intent?.getStringExtra(EXTRA_TARGET)
+
+        when (action) {
+            ACTION_SHOW_BUBBLE -> {
+                when (target) {
+                    EXTRA_SHOW_TWITTER -> showBubble()
+                    EXTRA_SHOW_HOTMAIL -> showHotmailBubble()
+                }
+            }
+            ACTION_HIDE_BUBBLE -> {
+                when (target) {
+                    EXTRA_SHOW_TWITTER -> {
+                        removePanel()
+                        removeBubbleView()
+                    }
+                    EXTRA_SHOW_HOTMAIL -> {
+                        removeHotmailPanel()
+                        removeHotmailBubbleView()
+                    }
+                }
+                if (bubbleView == null && hotmailBubbleView == null) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+            }
+            else -> {
+                // Direct start fallback: keep separate control if already running
+                if (bubbleView == null && hotmailBubbleView == null) {
+                    showBubble()
+                }
+            }
+        }
+        return START_STICKY
     }
 
     private fun startForegroundNotification() {
@@ -99,7 +143,7 @@ class FloatingBubbleService : Service() {
             Notification.Builder(this)
         }
             .setContentTitle("Agent Tools")
-            .setContentText("Twitter Sheet & Hotmail bubbles active")
+            .setContentText("Overlay bubbles ready")
             .setSmallIcon(android.R.drawable.ic_input_add)
             .build()
 
@@ -143,7 +187,7 @@ class FloatingBubbleService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = 34
-            y = 335
+            y = 338
         }
 
         attachBubbleDragAndTap(view, params, view.findViewById(R.id.btnHotmailBubble)) {
@@ -639,12 +683,14 @@ class FloatingBubbleService : Service() {
 
         btnAdd.setOnClickListener {
             val newLines = etBulk.text.toString()
+                .replace("\r\n", "\n")
+                .replace("\r", "\n")
                 .split("\n")
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
 
             if (newLines.isEmpty()) {
-                Toast.makeText(this, "অন্তত ১টা Hotmail লাইন দাও", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "অন্তত ১টা Hotmail লাইন পেস্ট করো", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
@@ -652,7 +698,7 @@ class FloatingBubbleService : Service() {
             saveLines(updated)
             etBulk.text.clear()
             renderLines()
-            Toast.makeText(this, "${newLines.size}টা লাইন যুক্ত হয়েছে", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "${newLines.size}টা লাইন সিরিয়ালে যুক্ত হয়েছে", Toast.LENGTH_SHORT).show()
         }
 
         btnClear.setOnClickListener {
@@ -838,6 +884,20 @@ class FloatingBubbleService : Service() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    private fun removeBubbleView() {
+        bubbleView?.let {
+            windowManager.removeView(it)
+            bubbleView = null
+        }
+    }
+
+    private fun removeHotmailBubbleView() {
+        hotmailBubbleView?.let {
+            windowManager.removeView(it)
+            hotmailBubbleView = null
+        }
+    }
+
     private fun removePanel() {
         mainHandler.removeCallbacks(resetClearRunnable)
         clearArmed = false
@@ -871,14 +931,8 @@ class FloatingBubbleService : Service() {
     override fun onDestroy() {
         removePanel()
         removeHotmailPanel()
-        bubbleView?.let {
-            windowManager.removeView(it)
-            bubbleView = null
-        }
-        hotmailBubbleView?.let {
-            windowManager.removeView(it)
-            hotmailBubbleView = null
-        }
+        removeBubbleView()
+        removeHotmailBubbleView()
         super.onDestroy()
     }
 }
